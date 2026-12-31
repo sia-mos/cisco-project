@@ -1,0 +1,81 @@
+enable
+configure terminal
+no ip domain-lookup
+hostname DC-EDGE
+ip domain-name bank.local
+service password-encryption
+enable secret Bank@348
+username admin privilege 15 secret Bank@348
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+banner motd #Authorized bank staff only#
+logging host 172.31.61.155
+access-list 10 permit 172.31.57.128 0.0.0.63
+access-list 10 permit 172.31.61.152 0.0.0.7
+line vty 0 4
+access-class 10 in
+login local
+transport input ssh
+exit
+ip routing
+interface FastEthernet0/1
+no switchport
+description BACKUP-WAN-BR1
+ip address 172.31.63.213 255.255.255.252
+ip ospf cost 50
+no shutdown
+exit
+interface FastEthernet0/2
+no switchport
+description BACKUP-WAN-BR2
+ip address 172.31.63.217 255.255.255.252
+ip ospf cost 50
+no shutdown
+exit
+interface FastEthernet0/3
+no switchport
+description BACKUP-WAN-BR3
+ip address 172.31.63.221 255.255.255.252
+ip ospf cost 50
+no shutdown
+exit
+interface FastEthernet0/4
+no switchport
+description BACKUP-WAN-BR4
+ip address 172.31.63.225 255.255.255.252
+ip ospf cost 50
+no shutdown
+exit
+interface FastEthernet0/5
+no switchport
+description BACKUP-WAN-BR5
+ip address 172.31.63.229 255.255.255.252
+ip ospf cost 50
+no shutdown
+exit
+interface GigabitEthernet0/1
+no switchport
+description TO-HO-CORE
+ip address 172.31.63.234 255.255.255.252
+no shutdown
+exit
+interface FastEthernet0/24
+no switchport
+description TO-FIREWALL
+ip address 172.31.63.237 255.255.255.252
+no shutdown
+exit
+router ospf 1
+router-id 2.2.2.2
+passive-interface default
+no passive-interface FastEthernet0/1
+no passive-interface FastEthernet0/2
+no passive-interface FastEthernet0/3
+no passive-interface FastEthernet0/4
+no passive-interface FastEthernet0/5
+no passive-interface GigabitEthernet0/1
+no passive-interface FastEthernet0/24
+network 172.31.48.0 0.0.15.255 area 0
+exit
+end
+write memory

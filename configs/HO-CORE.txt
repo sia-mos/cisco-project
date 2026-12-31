@@ -1,0 +1,216 @@
+enable
+configure terminal
+no ip domain-lookup
+hostname HO-CORE
+ip domain-name bank.local
+service password-encryption
+enable secret Bank@348
+username admin privilege 15 secret Bank@348
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+banner motd #Authorized bank staff only#
+logging host 172.31.61.155
+access-list 10 permit 172.31.57.128 0.0.0.63
+access-list 10 permit 172.31.61.152 0.0.0.7
+line vty 0 4
+access-class 10 in
+login local
+transport input ssh
+exit
+ip routing
+vlan 10
+name OPERATIONS
+exit
+vlan 20
+name FINANCE
+exit
+vlan 30
+name IT_ADMIN
+exit
+vlan 40
+name EXECUTIVE
+exit
+vlan 50
+name STAFF_WIFI
+exit
+vlan 60
+name GUEST_WIFI
+exit
+vlan 99
+name DEVICE_MGMT
+exit
+ip access-list extended VLAN10-IN
+permit udp any any eq 67
+permit icmp 172.31.56.0 0.0.0.255 any echo-reply
+permit tcp 172.31.56.0 0.0.0.255 any established
+deny ip any 172.31.57.0 0.0.0.255
+deny ip any 172.31.62.128 0.0.0.127
+permit ip 172.31.56.0 0.0.0.255 any
+exit
+ip access-list extended VLAN20-IN
+permit udp any any eq 67
+permit icmp 172.31.57.0 0.0.0.127 any echo-reply
+permit tcp 172.31.57.0 0.0.0.127 any established
+deny ip any 172.31.56.0 0.0.0.255
+deny ip any 172.31.57.128 0.0.0.127
+deny ip any 172.31.62.128 0.0.0.127
+permit ip 172.31.57.0 0.0.0.127 any
+exit
+ip access-list extended VLAN40-IN
+permit udp any any eq 67
+permit icmp 172.31.57.192 0.0.0.31 any echo-reply
+permit tcp 172.31.57.192 0.0.0.31 any established
+deny ip any 172.31.57.128 0.0.0.63
+deny ip any 172.31.57.224 0.0.0.31
+deny ip any 172.31.62.128 0.0.0.127
+permit ip 172.31.57.192 0.0.0.31 any
+exit
+ip access-list extended VLAN50-IN
+permit udp any any eq 67
+permit icmp 172.31.62.0 0.0.0.127 any echo-reply
+permit tcp 172.31.62.0 0.0.0.127 any established
+deny ip any 172.31.57.0 0.0.0.255
+deny ip any 172.31.62.128 0.0.0.127
+permit ip 172.31.62.0 0.0.0.127 any
+exit
+ip access-list extended VLAN60-IN
+permit udp any any eq 67
+deny ip any 172.16.0.0 0.15.255.255
+permit ip any any
+exit
+ip dhcp excluded-address 172.31.56.1 172.31.56.5
+ip dhcp pool OPERATIONS
+network 172.31.56.0 255.255.255.0
+default-router 172.31.56.1
+dns-server 172.31.61.132
+exit
+ip dhcp excluded-address 172.31.57.1 172.31.57.5
+ip dhcp pool FINANCE
+network 172.31.57.0 255.255.255.128
+default-router 172.31.57.1
+dns-server 172.31.61.132
+exit
+ip dhcp excluded-address 172.31.57.129 172.31.57.133
+ip dhcp pool IT_ADMIN
+network 172.31.57.128 255.255.255.192
+default-router 172.31.57.129
+dns-server 172.31.61.132
+exit
+ip dhcp excluded-address 172.31.57.193 172.31.57.197
+ip dhcp pool EXECUTIVE
+network 172.31.57.192 255.255.255.224
+default-router 172.31.57.193
+dns-server 172.31.61.132
+exit
+ip dhcp excluded-address 172.31.62.1 172.31.62.5
+ip dhcp pool STAFF_WIFI
+network 172.31.62.0 255.255.255.128
+default-router 172.31.62.1
+dns-server 172.31.61.132
+exit
+ip dhcp excluded-address 172.31.62.129 172.31.62.133
+ip dhcp pool GUEST_WIFI
+network 172.31.62.128 255.255.255.128
+default-router 172.31.62.129
+dns-server 172.31.61.132
+exit
+spanning-tree vlan 10,20,30,40,50,60,99 root primary
+interface Vlan10
+description OPERATIONS
+ip address 172.31.56.1 255.255.255.0
+ip access-group VLAN10-IN in
+no shutdown
+exit
+interface Vlan20
+description FINANCE
+ip address 172.31.57.1 255.255.255.128
+ip access-group VLAN20-IN in
+no shutdown
+exit
+interface Vlan30
+description IT_ADMIN
+ip address 172.31.57.129 255.255.255.192
+no shutdown
+exit
+interface Vlan40
+description EXECUTIVE
+ip address 172.31.57.193 255.255.255.224
+ip access-group VLAN40-IN in
+no shutdown
+exit
+interface Vlan50
+description STAFF_WIFI
+ip address 172.31.62.1 255.255.255.128
+ip access-group VLAN50-IN in
+no shutdown
+exit
+interface Vlan60
+description GUEST_WIFI
+ip address 172.31.62.129 255.255.255.128
+ip access-group VLAN60-IN in
+no shutdown
+exit
+interface Vlan99
+description DEVICE_MGMT
+ip address 172.31.57.225 255.255.255.224
+no shutdown
+exit
+interface GigabitEthernet0/2
+switchport trunk encapsulation dot1q
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30,40,50,60,99
+exit
+interface FastEthernet0/24
+switchport trunk encapsulation dot1q
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30,40,50,60,99
+exit
+interface FastEthernet0/1
+no switchport
+description PRIMARY-WAN-BR1
+ip address 172.31.63.193 255.255.255.252
+no shutdown
+exit
+interface FastEthernet0/2
+no switchport
+description PRIMARY-WAN-BR2
+ip address 172.31.63.197 255.255.255.252
+no shutdown
+exit
+interface FastEthernet0/3
+no switchport
+description PRIMARY-WAN-BR3
+ip address 172.31.63.201 255.255.255.252
+no shutdown
+exit
+interface FastEthernet0/4
+no switchport
+description PRIMARY-WAN-BR4
+ip address 172.31.63.205 255.255.255.252
+no shutdown
+exit
+interface FastEthernet0/5
+no switchport
+description PRIMARY-WAN-BR5
+ip address 172.31.63.209 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/1
+no switchport
+description TO-DC-EDGE
+ip address 172.31.63.233 255.255.255.252
+no shutdown
+exit
+router ospf 1
+router-id 1.1.1.1
+passive-interface default
+no passive-interface FastEthernet0/1
+no passive-interface FastEthernet0/2
+no passive-interface FastEthernet0/3
+no passive-interface FastEthernet0/4
+no passive-interface FastEthernet0/5
+no passive-interface GigabitEthernet0/1
+network 172.31.48.0 0.0.15.255 area 0
+exit
+end
+write memory

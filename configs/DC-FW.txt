@@ -1,0 +1,89 @@
+enable
+configure terminal
+no ip domain-lookup
+hostname DC-FW
+ip domain-name bank.local
+service password-encryption
+enable secret Bank@348
+username admin privilege 15 secret Bank@348
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+banner motd #Authorized bank staff only#
+logging host 172.31.61.155
+access-list 10 permit 172.31.57.128 0.0.0.63
+access-list 10 permit 172.31.61.152 0.0.0.7
+line vty 0 4
+access-class 10 in
+login local
+transport input ssh
+exit
+ip access-list extended OUTSIDE-IN
+permit ospf any any
+permit tcp 172.31.61.192 0.0.0.63 host 172.31.61.131 eq 443
+deny ip 172.31.61.192 0.0.0.63 any
+permit ip 172.31.57.128 0.0.0.63 any
+deny ip 172.31.62.128 0.0.0.127 any
+permit udp 172.31.48.0 0.0.15.255 host 172.31.61.132 eq 53
+permit tcp 172.31.48.0 0.0.15.255 host 172.31.61.130 eq 80
+permit tcp 172.31.48.0 0.0.15.255 host 172.31.61.130 eq 443
+permit icmp 172.31.48.0 0.0.15.255 172.31.61.128 0.0.0.15 echo
+permit udp 172.31.48.0 0.0.15.255 host 172.31.61.155 eq 514
+deny ip any any
+exit
+ip access-list extended TO-DATABASE
+permit ip 172.31.61.128 0.0.0.15 any
+permit ip 172.31.57.128 0.0.0.63 any
+permit ip 172.31.61.152 0.0.0.7 any
+deny ip any any
+exit
+ip access-list extended TO-MGMT
+permit ip 172.31.57.128 0.0.0.63 any
+permit udp any host 172.31.61.155 eq 514
+permit tcp any any established
+permit icmp any any echo-reply
+deny ip any any
+exit
+ip inspect name DC-STATEFUL tcp
+ip inspect name DC-STATEFUL udp
+ip inspect name DC-STATEFUL icmp
+interface FastEthernet0/0
+description OUTSIDE
+ip address 172.31.63.238 255.255.255.252
+ip access-group OUTSIDE-IN in
+ip inspect DC-STATEFUL out
+no shutdown
+exit
+interface FastEthernet0/1
+description INSIDE-TRUNK
+no shutdown
+exit
+interface FastEthernet0/1.100
+encapsulation dot1Q 100
+description DC_APP
+ip address 172.31.61.129 255.255.255.240
+exit
+interface FastEthernet0/1.110
+encapsulation dot1Q 110
+description DC_DATABASE
+ip address 172.31.61.145 255.255.255.248
+ip access-group TO-DATABASE out
+exit
+interface FastEthernet0/1.130
+encapsulation dot1Q 130
+description DC_MGMT
+ip address 172.31.61.153 255.255.255.248
+ip access-group TO-MGMT out
+exit
+interface FastEthernet0/1.199
+encapsulation dot1Q 199
+description DC_SWITCH_MGMT
+ip address 172.31.63.185 255.255.255.248
+exit
+router ospf 1
+router-id 3.3.3.3
+passive-interface default
+no passive-interface FastEthernet0/0
+network 172.31.48.0 0.0.15.255 area 0
+exit
+end
+write memory
