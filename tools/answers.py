@@ -33,7 +33,7 @@ def svg():
     bx(665, 130, 80, 34, "DC-FW|2811 firewall", "fw"); bx(770, 130, 66, 24, "DC-SW1", "sw"); bx(770, 220, 66, 24, "DC-SW2", "sw")
     bx(915, 80, 130, 34, "Application zone|V100, 10 servers", "pc"); bx(915, 175, 130, 30, "Database V110|4 servers", "pc")
     bx(915, 212, 130, 30, "Management V130|3 servers", "pc"); bx(915, 248, 130, 24, "SDN controller V130", "ap")
-    o += boxes + ["<text x='760' y='322' font-size='11'>Solid = primary WAN&#160;&#160;&#160; Red dashed = backup WAN</text></svg>"]
+    o += boxes + ["<text x='690' y='544' font-size='11'>Solid = primary WAN&#160;&#160;&#160; Red dashed = backup WAN</text></svg>"]
     return "".join(o)
 
 F = lambda n: f"{n}"
