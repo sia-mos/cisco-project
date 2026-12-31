@@ -1,0 +1,209 @@
+## Project overview
+Q: Describe your project in one minute.
+A: এটা একটা commercial bank-এর network design। এখানে একটা head office, পাঁচটা branch, প্রতিটা branch-এ একটা ATM booth, আর একটা data center আছে। Department আলাদা করতে VLAN, access control করতে ACL, routing-এর জন্য OSPF, আর server রক্ষা করতে firewall ব্যবহার করা হয়েছে। প্রতিটা branch-এর দুইটা WAN link আছে, তাই একটা নষ্ট হলেও connection থাকে।
+Q: Which topology did you use and why?
+A: Dual-homed hub-and-spoke topology। প্রতিটা branch-এর primary link `HO-CORE`-এ এবং backup link `DC-EDGE`-এ যায়। Full mesh-এর চেয়ে এতে কম link লাগে, খরচ কম হয়, আবার redundancy-ও পাওয়া যায়।
+Q: What are the main devices and their roles?
+A: দুইটা Cisco 3560 Layer 3 switch (`HO-CORE`, `DC-EDGE`), পাঁচটা 2911 branch router, firewall হিসেবে একটা 2811 (`DC-FW`), নয়টা 2960 access switch, সাতটা Access Point, 17টা server এবং একটা SDN controller আছে।
+Q: Why did you use a 3560 instead of a normal 2960 at the head office?
+A: 2960 একটা Layer 2 switch, আমাদের design-এ এটা শুধু switching করে। 3560 একটা Layer 3 switch, তাই এটা SVI দিয়ে inter-VLAN routing, OSPF, ACL আর DHCP সব করতে পারে। এতে আলাদা router লাগে না এবং routing দ্রুত হয়।
+Q: Why did you choose the 2911 router for branches?
+A: 2911-এ তিনটা Gigabit port আছে। আমাদের ঠিক তিনটাই দরকার: primary WAN, backup WAN, আর LAN trunk।
+Q: The scenario has more than 2,000 computers. Why do you show only a few PCs?
+A: Packet Tracer-এ সব computer আঁকা বাস্তবসম্মত না। তাই প্রতিটা VLAN থেকে নমুনা PC দেখানো হয়েছে। কিন্তু subnet-গুলো scenario-র সব computer-এর জন্যই হিসাব করা। বাস্তবে আরও access switch লাগবে, যেমন Branch 2-তে 22টা 48-port switch।
+Q: Trace the path of a packet from BR1-TELLER to the core banking server.
+A: PC থেকে `BR1-SW`, তারপর gateway `BR1-R`। সেখানে `VLAN10-IN` ACL check হয়। এরপর `HO-CORE`, `DC-EDGE`, `DC-FW`। Firewall-এ `OUTSIDE-IN` ACL check হয়। শেষে `DC-SW1` হয়ে server 172.31.61.130-এ পৌঁছায়।
+Q: How was the .pkt file created?
+A: সত্যি কথাটাই বলো। Design থেকে একটা Python script দিয়ে configuration তৈরি হয়েছে, আর `lab-pkt` নামের open-source tool দিয়ে .pkt file বানানো হয়েছে। এই কাজে AI-এর সাহায্য নেওয়া হয়েছে। এরপর তুমি নিজে কী কী test করেছ আর কী ঠিক করেছ, সেটা বলো।
+
+## IP addressing and subnetting
+Q: How many addresses are in 172.31.48.0/20?
+A: Host bit 32 - 20 = 12টা। তাই মোট 2^12 = 4096টা address, আর usable 4094টা। Range হলো 172.31.48.0 থেকে 172.31.63.255।
+Q: What is the subnet mask of /20 and why does the range end at 63.255?
+A: Mask হলো 255.255.240.0। তৃতীয় octet-এ block size 256 - 240 = 16। তাই 48 থেকে শুরু হয়ে 48 + 16 - 1 = 63 পর্যন্ত যায়।
+Q: What is VLSM and why did you use it?
+A: VLSM মানে Variable Length Subnet Mask, অর্থাৎ একেক subnet-এ একেক size-এর mask। Branch 2-তে 1035টা আর Branch 1-এ মাত্র 110টা computer। সবাইকে সমান block দিলে address নষ্ট হতো এবং জায়গাও হতো না।
+Q: Why does Branch 2 need a /21?
+A: /22-তে usable address 1022টা, যা 1035-এর চেয়ে কম। /21-এ usable 2046টা। তাই Branch 2 পেয়েছে 172.31.48.0/21।
+Q: Branch 3 has only 128 computers. Why not a /25?
+A: /25-এ মোট address 128টা, কিন্তু network আর broadcast address বাদ দিলে usable থাকে 126টা। Gateway-ও লাগে। তাই /24 দেওয়া হয়েছে।
+Q: Why do we subtract 2 from the total addresses?
+A: প্রথম address হলো network address, আর শেষটা broadcast address। এই দুইটা কোনো host-কে দেওয়া যায় না।
+Q: How did you divide the head office block?
+A: Head office block 172.31.56.0/23। Operations পেয়েছে 56.0/24, Finance 57.0/25, IT 57.128/26, Executive 57.192/27, আর device management 57.224/27। বড় department আগে বসানো হয়েছে।
+Q: Why do WAN links use /30?
+A: Router থেকে router link-এ মাত্র দুইটা IP লাগে। /30-তে ঠিক দুইটা usable address থাকে, তাই কোনো address নষ্ট হয় না।
+Q: What is a wildcard mask? Give the wildcard for /26.
+A: Wildcard mask হলো subnet mask-এর উল্টা। 0 মানে bit মিলতেই হবে, 1 মানে মিল না হলেও চলবে। /26-এর mask 255.255.255.192, তাই wildcard 0.0.0.63।
+Q: Are these IP addresses public or private?
+A: Private। RFC 1918 অনুযায়ী 172.16.0.0 থেকে 172.31.255.255 private range। Internet-এ যেতে হলে NAT লাগবে। আমাদের project-এ internet connection দেখানো হয়নি, তাই NAT নেই।
+Q: Find the network and broadcast address of 172.31.57.200/27.
+A: /27-এ block size 32। 32-এর গুণিতক 192, তাই network 172.31.57.192 এবং broadcast 172.31.57.223। এটা আমাদের Executive VLAN।
+
+## VLAN and inter-VLAN routing
+Q: What is a VLAN and why is it used here?
+A: VLAN একটা physical switch-কে কয়েকটা আলাদা logical network-এ ভাগ করে। আমরা department আলাদা রাখতে এটা ব্যবহার করেছি। এতে security বাড়ে এবং broadcast traffic কমে।
+Q: List the head office VLANs.
+A: VLAN 10 Operations, 20 Finance, 30 IT, 40 Executive, 50 Staff Wi-Fi, 60 Guest Wi-Fi, আর 99 Device management।
+Q: What is the difference between an access port and a trunk port?
+A: Access port একটা মাত্র VLAN-এর traffic নেয় এবং সাধারণত PC বা AP-তে যায়। Trunk port অনেক VLAN-এর traffic একসাথে নেয় এবং 802.1Q tag ব্যবহার করে।
+Q: What does 802.1Q do?
+A: এটা Ethernet frame-এর ভেতরে 4 byte-এর একটা tag যোগ করে। Tag-এর মধ্যে 12 bit-এর VLAN ID থাকে, তাই অন্য switch বুঝতে পারে frame-টা কোন VLAN-এর।
+Q: What is a native VLAN?
+A: Trunk-এ যে VLAN-এর frame tag ছাড়া যায়, সেটা native VLAN। Default হলো VLAN 1। আমাদের trunk-এ VLAN 1 allowed list-এ নেই।
+Q: What two methods of inter-VLAN routing did you use?
+A: Head office-এ Layer 3 switch-এর SVI, যেমন `interface Vlan10`। Branch-এ router-on-a-stick, যেমন `interface GigabitEthernet0/2.10`।
+Q: SVI or router-on-a-stick: which is better?
+A: SVI দ্রুত, কারণ routing switch-এর ভেতরেই হয়। Router-on-a-stick-এ সব VLAN একটা physical link ভাগ করে, তাই link-টা bottleneck হতে পারে। তবে ছোট network-এ এটা সহজ এবং সস্তা।
+Q: What does the command encapsulation dot1Q 10 do?
+A: এটা subinterface-কে VLAN 10-এর সাথে যুক্ত করে। Router তখন VLAN 10 tag-এর frame ওই subinterface-এ গ্রহণ করে।
+Q: Why is ip routing needed on HO-CORE?
+A: `ip routing` না দিলে 3560 শুধু Layer 2 switch-এর মতো কাজ করে। এই command দিলে এক VLAN থেকে অন্য VLAN-এ packet route করতে পারে।
+Q: Why do all branches use the same VLAN numbers?
+A: Branch-গুলোর মাঝখানে router আছে, তাই VLAN tag এক branch থেকে অন্য branch-এ যায় না। একই number ব্যবহার করলে configuration সহজ হয়। কিন্তু subnet আলাদা।
+Q: Two PCs are in the same VLAN on different switches. Does their traffic pass through the ACL?
+A: না। `HO-OPS1` আর `HO-OPS2` একই VLAN-এ আছে, তাই traffic Layer 2-তে trunk দিয়ে যায়। Gateway-তে না গেলে ACL check হয় না।
+
+## ACL
+Q: What is an ACL?
+A: ACL মানে Access Control List। এটা permit আর deny rule-এর তালিকা, যা দেখে router ঠিক করে কোন packet যাবে আর কোনটা drop হবে।
+Q: Standard and extended ACL: what is the difference?
+A: Standard ACL শুধু source IP দেখে। Extended ACL source, destination, protocol আর port number সব দেখে। আমরা user traffic-এর জন্য extended ACL এবং SSH login সীমিত করতে standard ACL 10 ব্যবহার করেছি।
+Q: Where should standard and extended ACLs be placed?
+A: Extended ACL source-এর কাছে, যাতে অপ্রয়োজনীয় traffic আগেই বন্ধ হয়। Standard ACL destination-এর কাছে, কারণ এটা destination দেখতে পারে না।
+Q: What is the implicit deny?
+A: প্রতিটা ACL-এর শেষে একটা অদৃশ্য `deny ip any any` থাকে। কোনো rule-এর সাথে না মিললে packet drop হয়। আমরা কিছু ACL-এ এটা নিজে লিখেছি, যাতে match counter দেখা যায়।
+Q: Does the order of ACL rules matter?
+A: হ্যাঁ। Rule উপর থেকে নিচে check হয় এবং প্রথম match-ই কাজ করে। যেমন `OUTSIDE-IN`-এ ATM-এর HTTPS permit আগে, তারপর ATM-এর বাকি সব deny।
+Q: What can an ATM access in your network?
+A: শুধু ATM switch server 172.31.61.131, তাও শুধু TCP port 443 (HTTPS)। আর IT থেকে ping এলে reply দিতে পারে। Staff PC, database বা অন্য কিছুতে যেতে পারে না।
+Q: Explain: permit tcp 172.31.61.192 0.0.0.7 host 172.31.61.131 eq 443
+A: Source হলো Branch 1-এর ATM subnet 172.31.61.192/29। Destination শুধু একটা host, 172.31.61.131। Protocol TCP, port 443। অর্থাৎ ওই ATM subnet HTTPS দিয়ে ATM switch server-এ যেতে পারবে।
+Q: What does the established keyword do?
+A: এটা শুধু সেই TCP packet permit করে যেগুলোতে ACK বা RST flag আছে, অর্থাৎ আগের session-এর reply। ফলে অন্যের শুরু করা session-এর reply যায়, কিন্তু নিজে নতুন session শুরু করতে পারে না।
+Q: Why can IT ping Operations, but Operations cannot ping IT?
+A: IT-এর VLAN 30-এ কোনো ACL নেই, তাই echo request যায়। Operations-এর `VLAN10-IN`-এ `echo-reply` permit আছে, তাই reply ফেরত আসে। কিন্তু Operations নিজে ping করলে 172.31.57.0/24-এর deny rule-এ আটকে যায়।
+Q: What is the difference between in and out in ip access-group?
+A: `in` মানে packet interface-এ ঢোকার সময় check হয়। `out` মানে packet interface থেকে বের হওয়ার সময় check হয়। যেমন `TO-DATABASE` হলো `out`, কারণ এটা database VLAN-এর দিকে বের হওয়া traffic check করে।
+Q: What is the difference between ip access-group and access-class?
+A: `ip access-group` interface-এ বসে এবং router-এর মধ্য দিয়ে যাওয়া traffic filter করে। `access-class` VTY line-এ বসে এবং কে device-এ remote login করতে পারবে তা ঠিক করে।
+Q: Why do the user VLAN ACLs permit UDP port 67?
+A: DHCP request UDP port 67-এ যায়। তখন client-এর কোনো IP থাকে না, source হয় 0.0.0.0। এই rule না থাকলে client DHCP থেকে address পেত না।
+Q: How do you prove that an ACL is working?
+A: আগে ping বা web test করি, তারপর `show access-lists` চালাই। যে rule match করেছে তার counter বাড়ে।
+
+## Routing and OSPF
+Q: Why did you choose OSPF instead of static routing?
+A: Static route-এ link নষ্ট হলে নিজে থেকে ঠিক হয় না, আর অনেক route হাতে লিখতে হয়। OSPF নিজে route শেখে এবং link down হলে নিজেই backup path বেছে নেয়।
+Q: Why OSPF and not RIP?
+A: RIP শুধু hop count দেখে, সর্বোচ্চ 15 hop, আর ধীরে converge করে। OSPF bandwidth-ভিত্তিক cost দেখে, দ্রুত converge করে, আর VLSM support করে। RIPv2-ও VLSM support করে, কিন্তু RIPv1 করে না।
+Q: What type of protocol is OSPF?
+A: OSPF একটা link-state interior gateway protocol। এটা Dijkstra বা SPF algorithm দিয়ে shortest path বের করে। IP protocol number 89 এবং administrative distance 110।
+Q: What is area 0?
+A: Area 0 হলো OSPF-এর backbone area। অন্য সব area-কে এর সাথে যুক্ত থাকতে হয়। আমাদের network-এ OSPF device মাত্র আটটা, তাই একটা area-ই যথেষ্ট।
+Q: How does the backup link work?
+A: Backup link-এ `ip ospf cost 50` দেওয়া আছে। Primary path-এর cost `BR1-R` থেকে `DC-EDGE` পর্যন্ত 1 + 1 = 2। কম cost-এর path আগে ব্যবহার হয়। Primary নষ্ট হলে OSPF 50 cost-এর path ব্যবহার করে।
+Q: How do you demonstrate failover?
+A: `BR1-TELLER` থেকে `tracert 172.31.61.130` চালাই। তারপর `BR1-R`-এর `GigabitEthernet0/0`-তে `shutdown` দিই। কিছুক্ষণ পরে আবার `tracert` চালালে দেখা যাবে path সরাসরি `DC-EDGE` দিয়ে যাচ্ছে।
+Q: What does passive-interface do?
+A: এটা interface-এ OSPF Hello packet পাঠানো বন্ধ করে, কিন্তু ওই network-এর route advertise হতে থাকে। তাই User VLAN-এ কেউ ভুয়া router বসিয়ে neighbor হতে পারে না।
+Q: What is a router ID?
+A: এটা OSPF-এ প্রতিটা router-এর unique পরিচয়, দেখতে IP address-এর মতো। যেমন `HO-CORE` হলো 1.1.1.1 এবং `BR1-R` হলো 10.0.0.1।
+Q: What must match for two routers to become OSPF neighbors?
+A: একই subnet ও mask, একই area ID, একই Hello ও Dead timer, একই authentication আর একই stub flag। MTU না মিললে neighbor পুরোপুরি FULL হয় না। Process ID মেলার দরকার নেই।
+Q: What are the default Hello and Dead timers?
+A: Ethernet-এ Hello 10 second এবং Dead 40 second। 40 second Hello না পেলে neighbor down ধরা হয়। তবে interface নিজেই down হলে router সাথে সাথে বুঝতে পারে।
+
+## Data center and firewall
+Q: How is your data center segmented?
+A: চারটা VLAN আছে। VLAN 100 application zone-এ 10টা server, VLAN 110 database zone-এ 4টা, VLAN 130 management zone-এ 3টা server আর SDN controller, এবং VLAN 199 switch management।
+Q: Why is segmentation important?
+A: একটা server hack হলেও attacker সহজে অন্য zone-এ যেতে পারে না। User সরাসরি database-এ যেতে পারে না। এভাবে ক্ষতি একটা জায়গায় সীমিত থাকে।
+Q: What is the difference between a stateless ACL and a stateful firewall?
+A: Stateless ACL প্রতিটা packet আলাদা করে দেখে, আগের কিছু মনে রাখে না। Stateful firewall session মনে রাখে এবং শুধু সেই session-এর reply ফেরত আসতে দেয়। আমাদের `DC-FW`-তে `ip inspect` এই কাজ করে।
+Q: What is CBAC and how is it configured here?
+A: CBAC মানে Context-Based Access Control। `ip inspect name DC-STATEFUL tcp`, `udp` আর `icmp` দিয়ে rule বানানো হয়েছে, তারপর Fa0/0-তে `ip inspect DC-STATEFUL out` দেওয়া হয়েছে। Server বাইরে কোনো session শুরু করলে তার reply ঢুকতে পারে।
+Q: Why did you use a 2811 router instead of a Cisco ASA?
+A: 2811-এর IOS-এ stateful inspection, ACL আর OSPF একসাথে আছে, এবং বাকি router-এর মতো একই CLI। বাস্তব bank-এ dedicated firewall, যেমন ASA বা Firepower, active/standby pair-এ ব্যবহার করা ভালো।
+Q: Why must the firewall permit OSPF?
+A: `OUTSIDE-IN`-এর শেষে সব deny। `permit ospf any any` না থাকলে `DC-EDGE`-এর OSPF packet drop হতো, neighbor হারিয়ে যেত, আর কেউ data center-এ যেতে পারত না।
+Q: Who can reach the database servers?
+A: শুধু application server, IT আর management zone। Teller, loan officer, ATM বা guest কেউ পারে না।
+Q: What is the biggest weak point of the design?
+A: Single point of failure। `DC-FW` নষ্ট হলে সব server বন্ধ হয়ে যাবে। `HO-CORE` নষ্ট হলে head office বিচ্ছিন্ন হবে, তবে branch-গুলো backup link দিয়ে data center-এ যেতে পারবে। বাস্তবে এগুলো দুইটা করে রাখতে হবে।
+
+## SDN
+Q: What is SDN?
+A: SDN মানে Software-Defined Networking। এতে control plane, যেটা সিদ্ধান্ত নেয়, আর data plane, যেটা packet forward করে, আলাদা থাকে। একটা central controller পুরো network নিয়ন্ত্রণ করে।
+Q: What are the northbound and southbound interfaces?
+A: Northbound interface controller আর application-এর মধ্যে, সাধারণত REST API। Southbound interface controller আর network device-এর মধ্যে, যেমন OpenFlow, NETCONF বা SSH।
+Q: How does SDN help the bank?
+A: নতুন branch-এ একই template দ্রুত দেওয়া যায়। সব জায়গায় একই security policy থাকে। Controller থেকে পুরো network-এর অবস্থা দেখা যায়, তাই সমস্যা দ্রুত ধরা পড়ে।
+Q: Is SDN fully working in your project?
+A: সৎভাবে বলো: controller-টা network-এ আছে, IP 172.31.61.157, আর ACL-এ তার access-ও আছে। কিন্তু web setup, SSH key আর device discovery হাতে করতে হয়। তুমি এগুলো করে থাকলে দেখাও, না করলে সেটাই বলো।
+Q: What happens if the SDN controller fails?
+A: আমাদের device-গুলোতে নিজস্ব configuration আর OSPF আছে, তাই traffic চলতে থাকবে। শুধু central management বন্ধ থাকবে। বাস্তবে controller cluster রাখা উচিত।
+
+## Wireless
+Q: How is wireless connected to the network?
+A: প্রতিটা Access Point একটা access port-এ যুক্ত। ওই port-এর VLAN-ই wireless user-এর VLAN হয়। যেমন `AP-HO-STAFF` VLAN 50-এ এবং `AP-HO-GUEST` VLAN 60-এ।
+Q: What is an SSID?
+A: SSID হলো wireless network-এর নাম। Client আর AP-র SSID হুবহু মিলতে হবে, বড় হাতের ও ছোট হাতের অক্ষরসহ। আমাদের SSID যেমন `BANK-STAFF`, `BANK-GUEST`, `BANK-BR1`।
+Q: Why is guest Wi-Fi separate?
+A: Guest বিশ্বস্ত user না। তাই VLAN 60-এ রাখা হয়েছে এবং `VLAN60-IN` ACL bank-এর সব address (172.16.0.0/12) block করে।
+Q: What wireless problems did you troubleshoot?
+A: চারটা: SSID mismatch, WPA2 security mismatch, AP ভুল VLAN-এ থাকা, আর দুর্বল signal বা channel interference। প্রথম আর তৃতীয়টা practice file-এ আগে থেকেই দেওয়া ছিল। দ্বিতীয়টা দেখতে শুধু AP-তে WPA2 চালু করতে হয়। যেগুলো তুমি নিজে করে দেখেছ, শুধু সেগুলোই নিজের কাজ হিসেবে বলো।
+Q: A laptop shows 169.254.x.x. What does it mean?
+A: এটা APIPA address। Laptop DHCP server থেকে কোনো address পায়নি। আমি VLAN, trunk আর DHCP pool check করব। Practice file-এ কারণ ছিল `BR1-SW`-এর Fa0/20 VLAN 1-এ থাকা।
+Q: Compare WEP, WPA and WPA2.
+A: WEP খুব দুর্বল, RC4 ব্যবহার করে। WPA-তে TKIP এসেছে, কিছুটা ভালো। WPA2-তে AES-CCMP আছে, অনেক নিরাপদ। Bank-এর জন্য কমপক্ষে WPA2, সম্ভব হলে WPA2-Enterprise বা WPA3 ব্যবহার করা উচিত।
+Q: What is the difference between WPA2-PSK and WPA2-Enterprise?
+A: PSK-তে সবাই একই password ব্যবহার করে। Enterprise-এ প্রত্যেকের আলাদা login থাকে এবং RADIUS server তা যাচাই করে। বাস্তব bank-এ staff-এর জন্য Enterprise ভালো।
+Q: Which 2.4 GHz channels do not overlap?
+A: Channel 1, 6 আর 11। পাশাপাশি AP-তে আলাদা channel দিলে interference কমে।
+
+## Switch security, STP, DHCP and management
+Q: What is Spanning Tree Protocol?
+A: STP Layer 2 loop আটকায়। Head office-এর তিনটা switch triangle আকারে যুক্ত। STP একটা port block রাখে, আর অন্য link নষ্ট হলে সেটা চালু করে।
+Q: How is the root bridge selected?
+A: যার bridge ID সবচেয়ে কম সে root হয়। Bridge ID-তে priority আর MAC address থাকে। `HO-CORE`-এ `root primary` দেওয়া আছে, তাই এর priority 24576। Default priority 32768।
+Q: What are PortFast and BPDU Guard?
+A: PortFast দিলে PC-র port সাথে সাথে forwarding হয়, প্রায় 30 second অপেক্ষা করতে হয় না। BPDU Guard ওই port-এ switch লাগালে port বন্ধ করে দেয়, তাই loop হয় না।
+Q: What is port security?
+A: কোন MAC address একটা port ব্যবহার করতে পারবে তা সীমিত করে। ATM port-এ মাত্র একটা MAC allowed। `sticky` প্রথম MAC নিজে শিখে রাখে।
+Q: What are the port security violation modes?
+A: `protect` শুধু frame drop করে। `restrict` drop করে এবং গণনা রাখে। `shutdown` port বন্ধ করে দেয়, এটা default। আমরা `restrict` ব্যবহার করেছি।
+Q: How does DHCP work?
+A: চারটা ধাপ: Discover, Offer, Request, Acknowledge। সংক্ষেপে DORA। এতে client নিজে নিজে IP, mask, gateway আর DNS পায়।
+Q: Where is the DHCP server in your project?
+A: আলাদা server না। Head office-এ `HO-CORE` এবং প্রতিটা branch-এ branch router DHCP দেয়। তাই WAN বন্ধ থাকলেও branch-এর DHCP client address পায়।
+Q: Why do servers and ATMs have static IP addresses?
+A: Server-এর IP ACL আর DNS-এ লেখা থাকে, বদলে গেলে rule কাজ করবে না। ATM স্থায়ী device, static IP থাকলে চেনা ও নজরে রাখা সহজ। তাছাড়া ATM VLAN-এ কোনো DHCP pool নেই।
+Q: Why SSH and not Telnet?
+A: Telnet password-সহ সব কিছু plain text-এ পাঠায়। SSH encrypt করে। তাই VTY line-এ `transport input ssh` দেওয়া। SSH চালু করতে device-এ RSA key বানাতে হয়।
+Q: What is the difference between enable password and enable secret?
+A: `enable password` plain text বা দুর্বল type 7 আকারে থাকে। `enable secret` MD5 hash আকারে থাকে, তাই বেশি নিরাপদ। দুইটাই থাকলে secret কাজ করে।
+Q: What does DNS do in your project?
+A: DNS নামকে IP-তে বদলায়। `corebank.bank.local` হলো 172.31.61.130 এবং `atm.bank.local` হলো 172.31.61.131। DNS server-এর IP 172.31.61.132।
+
+## Troubleshooting and general concepts
+Q: A PC cannot reach a server. What steps do you follow?
+A: আগে `ipconfig` দিয়ে IP ও gateway দেখি। তারপর gateway-তে ping করি। এরপর `show vlan brief`, `show interfaces trunk`, `show ip route`, আর শেষে `show access-lists` দেখি। অর্থাৎ নিচের layer থেকে উপরের দিকে যাই।
+Q: Which show commands are most important in your project?
+A: `show ip interface brief`, `show vlan brief`, `show interfaces trunk`, `show ip route`, `show ip ospf neighbor`, `show access-lists`, `show ip dhcp binding` আর `show running-config`।
+Q: Why does the first ping sometimes fail?
+A: প্রথমে ARP দিয়ে gateway বা destination-এর MAC address বের করতে হয়। এই সময় প্রথম packet timeout হতে পারে। আবার ping করলে ঠিক হয়।
+Q: What is ARP?
+A: ARP একই network-এ IP address থেকে MAC address বের করে। Request broadcast হয়, reply unicast হয়।
+Q: At which layers do switches, routers and firewalls work?
+A: Layer 2 switch data link layer-এ MAC address দেখে। Router network layer-এ IP address দেখে। Firewall Layer 3 ও 4 দেখে, আর আধুনিক firewall Layer 7-ও দেখে।
+Q: What is the difference between TCP and UDP?
+A: TCP connection তৈরি করে (three-way handshake), হারানো data আবার পাঠায়, তাই নির্ভরযোগ্য। UDP connection ছাড়া দ্রুত পাঠায়। HTTPS সাধারণত TCP ব্যবহার করে; DHCP, syslog এবং সাধারণ DNS query UDP ব্যবহার করে।
+Q: What is the difference between running-config and startup-config?
+A: `running-config` RAM-এ থাকে এবং এখন চলছে। `startup-config` NVRAM-এ থাকে এবং reboot-এর পরে load হয়। `write memory` দিয়ে save করতে হয়।
+Q: Did you test everything? Were there any problems?
+A: শুধু যা তুমি নিজে চালিয়েছ সেটাই বলো। Report-এর "Expected result" হিসাব করা ফলাফল, আর "Observed" ঘরে তোমার নিজের দেখা ফলাফল থাকবে। কোনো test না মিললে সেটা এবং তার কারণ বলা ভালো।
+Q: What would you improve in a real bank?
+A: দুইটা firewall ও দুইটা core switch রাখতাম। WAN-এ IPsec VPN, OSPF authentication, Wi-Fi-তে WPA2-Enterprise, central AAA এবং intrusion prevention (IPS) যোগ করতাম।
+Q: Can a teller in Branch 1 reach a loan PC in Branch 2?
+A: হ্যাঁ, এটা design-এর একটা সীমাবদ্ধতা। নিজের branch-এর loan VLAN block করা আছে, কিন্তু অন্য branch-এরটা না। বন্ধ করতে চাইলে `VLAN10-IN`-এ `permit ip` line-এর আগে `deny ip any 172.31.52.0 0.0.3.255` যোগ করতে হবে।

@@ -4,11 +4,13 @@
 |---|---|
 | `BankNetwork.pkt` | The finished network. Open it in Packet Tracer **9.0.1 or newer**. |
 | `BankNetwork_wireless_faults.pkt` | Same network with wireless faults, for doing Question 4. |
-| `Assignment_Answers.pdf` | Answers to Questions 1-5, within the page limits. Copy by hand and fill in the "Observed" columns. |
+| `1_Assignment_Report.pdf` | Report for Questions 1-5, within the page limits (cover page not counted). Fill in your name, ID and the "Observed" columns. |
+| `2_Implementation_Configuration_Guide.pdf` | Addressing, VLANs, routing, ACLs, firewall and all 17 device configurations, with every command explained. |
+| `3_Viva_Preparation_Guide.pdf` | 95 viva questions in English with answers in Bangla. |
 | `BankNetwork.ptbuilder.js`, `configs/` | Backup method, see the end. |
 | `tools/` | Generators and checks. You do not need these. |
 
-**Not yet opened in real Packet Tracer.** The files were generated with the community tool [lab-pkt](https://github.com/samu-jpg/lab-pkt) and checked by decoding them again. The test results in the PDF are calculated, so do the tests before you submit.
+**Not yet opened in real Packet Tracer.** The files were generated with the community tool [lab-pkt](https://github.com/samu-jpg/lab-pkt) and checked by decoding them again. The test results in the PDFs are calculated, so do the tests before you submit.
 
 ## Open and test
 
