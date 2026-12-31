@@ -2,37 +2,44 @@
 
 | File | Use |
 |---|---|
-| `BankNetwork.ptbuilder.js` | Builds and configures the whole network inside Cisco Packet Tracer. You then save it as your `.pkt`. |
+| `BankNetwork.pkt` | The finished network. Open it in Packet Tracer **9.0.1 or newer**. |
+| `BankNetwork_wireless_faults.pkt` | Same network with wireless faults, for doing Question 4. |
 | `Assignment_Answers.pdf` | Answers to Questions 1-5, within the page limits. Copy by hand and fill in the "Observed" columns. |
-| `configs/` | The same device configurations as text, for pasting by hand if needed. |
-| `tools/` | Generator and checks. You do not need these. |
+| `BankNetwork.ptbuilder.js`, `configs/` | Backup method, see the end. |
+| `tools/` | Generators and checks. You do not need these. |
 
-**Not yet run in real Packet Tracer.** The script was checked against a simulated one, and the ACL results were calculated. Do the tests below before you submit.
+**Not yet opened in real Packet Tracer.** The files were generated with the community tool [lab-pkt](https://github.com/samu-jpg/lab-pkt) and checked by decoding them again. The test results in the PDF are calculated, so do the tests before you submit.
 
-## Create your .pkt file
+## Open and test
 
-1. Download `Builder.pts` from <https://github.com/kimmknight/PTBuilder> (a free third-party Packet Tracer extension).
-2. In Packet Tracer 8.2 or newer: **Extensions > Scripting > Configure PT Script Modules > Add...** and choose `Builder.pts`. Restart Packet Tracer if the menu in step 4 is missing.
-3. Open a new, empty file.
-4. **Extensions > Builder Code Editor**. Delete any text there, paste all of `BankNetwork.ptbuilder.js`, and click **Run**. The window may freeze for a few minutes.
-5. If a message says some steps need attention, note the devices named. For an IOS device, open its CLI and paste `configs/<device>.txt`. Anything else can be fixed in its Config tab.
-6. Wait about a minute until the link lights are green.
-7. **File > Save As > YourID.pkt**.
+1. Open `BankNetwork.pkt` and wait one to two minutes until the link lights are green.
+2. Do the tests in the Question 2 and 3 tables and write what you see under "Observed". The first ping may lose a packet or two, so repeat it.
+3. If a laptop has no address, set its IP configuration to Static and back to DHCP.
+4. **File > Save As > YourID.pkt**.
 
-Run the script only once per file. Passwords: user `admin`, password and enable secret `Bank@348`.
+Passwords: user `admin`, password and enable secret `Bank@348`.
 
-## Finish the wireless part (Question 4)
+To show redundancy: ping 172.31.61.130 from BR1-TELLER, shut `Gi0/0` on BR1-R, wait a minute, and ping again.
 
-The access points have bank SSIDs but the laptops still use "Default", so they start disconnected. That is Problem 1 in the answers.
+## Question 4: wireless troubleshooting
 
-1. On each laptop: **Config > Wireless0**, set the SSID: `BANK-STAFF` (LAP-HO-STAFF), `BANK-GUEST` (LAP-HO-GUEST), `BANK-BR1` (LAP-BR1). Set IP configuration to DHCP.
-2. On each AP: **Config > Port 1**, choose WPA2-PSK and a pass phrase. The laptop drops (Problem 2). Set the same on the laptop.
-3. For Problem 3, on BR1-SW set `interface Fa0/20` to `switchport access vlan 1`, renew the address on LAP-BR1, then return it to `vlan 40`.
+Open `BankNetwork_wireless_faults.pkt`.
 
-## Test
+1. **Problem 1:** the laptops use SSID "Default". On each, **Config > Wireless0**, set `BANK-STAFF` (LAP-HO-STAFF), `BANK-GUEST` (LAP-HO-GUEST) or `BANK-BR1` (LAP-BR1).
+2. **Problem 3:** LAP-BR1 connects but gets 169.254.x.x, because Fa0/20 on BR1-SW is in VLAN 1. Set it to `switchport access vlan 40` and renew the address.
+3. **Problem 2:** on an AP, **Config > Port 1**, choose WPA2-PSK and a pass phrase. The laptop drops until it has the same settings. Do this in `BankNetwork.pkt` too, because its Wi-Fi is still open.
 
-Do the tests in the Question 2, 3 and 4 tables and write what you see under "Observed". The first ping may lose one or two packets while ARP resolves, so repeat it.
+## Done by hand
 
-To show redundancy: ping 172.31.61.130 from BR1-TELLER, shut `Gi0/0` on BR1-R, wait a minute, and ping again. It should use the backup link.
+- **SSH:** keys cannot be stored in a generated file. On each device: `crypto key generate rsa` (1024), then `ip ssh version 2`.
+- **SDN controller:** the address is set, but the web setup is not. Open `http://172.31.61.157` from HO-IT1.
 
-The SDN controller has its address set, but its web setup (first user, device discovery) must be done by hand: open `http://172.31.61.157` from HO-IT1.
+## If the .pkt does not open
+
+With an older Packet Tracer (such as 8.2), or if you get an error, build the network inside Packet Tracer instead:
+
+1. Download `Builder.pts` from <https://github.com/kimmknight/PTBuilder>.
+2. **Extensions > Scripting > Configure PT Script Modules > Add...**, choose it.
+3. In a new empty file open **Extensions > Builder Code Editor**, paste all of `BankNetwork.ptbuilder.js`, and click **Run** once.
+4. If it lists devices that need attention, paste `configs/<device>.txt` into their CLI.
+5. With this method the laptops start on SSID "Default", so set their SSIDs as in Problem 1.
